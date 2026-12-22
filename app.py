@@ -83,7 +83,7 @@ def checkout_signature(path):
 def checkout_button_url(host, items):
     cart = ",".join(items)
     origin = os.getenv("RENDER_EXTERNAL_URL")
-    if origin and webhook_secret() and os.getenv("CHECKOUT_SHIPPING_ADDRESS"):
+    if origin and webhook_secret() and (os.getenv("CHECKOUT_SHIPPING_ADDRESS") or (host == "vaaradhifarms.com" and os.getenv("CHECKOUT_EMAIL"))):
         path = f"/checkout/{host}/{cart}/{int(time.time()) + 900}"
         return f"{origin.rstrip('/')}{path}/{checkout_signature(path)}"
     return f"https://{host}/cart/{cart}"
@@ -105,14 +105,18 @@ def checkout_destination(path):
     try:
         address = json.loads(os.getenv("CHECKOUT_SHIPPING_ADDRESS", "{}"))
     except ValueError:
-        return destination
+        address = {}
     if not isinstance(address, dict):
-        return destination
+        address = {}
     params = {
         f"checkout[shipping_address][{field}]": address[field]
         for field in ("first_name", "last_name", "address1", "address2", "city", "province", "zip", "country", "phone")
         if isinstance(address.get(field), str) and address[field]
     }
+    if host == "vaaradhifarms.com":
+        email = os.getenv("CHECKOUT_EMAIL", "").strip()
+        if re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+            params["checkout[email]"] = email
     delivery_phone = params.get("checkout[shipping_address][phone]")
     if host == "familio.in" and delivery_phone:
         params["checkout[phone]"] = delivery_phone
